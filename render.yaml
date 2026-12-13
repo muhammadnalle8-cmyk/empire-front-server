@@ -1,0 +1,14 @@
+# Empire Front: Conquest — 1-Click FREE Render.com 24/7 Cloud Server Blueprint
+services:
+  - type: web
+    name: empire-front-server
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DATA_PATH
+        value: /tmp/empire_front_store.json
