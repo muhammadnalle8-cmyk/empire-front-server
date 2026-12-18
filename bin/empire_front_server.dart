@@ -320,6 +320,57 @@ class EmpireFrontServer {
         'sentAt': nowIso,
       },
     ]);
+    _globalChats.putIfAbsent('persian', () => [
+      {
+        'id': 'gc_fa1',
+        'channel': 'persian',
+        'fromId': 'seed_3',
+        'senderName': 'Kenji',
+        'senderClanTag': 'NOVA',
+        'senderFlagId': 'irn',
+        'senderAvatarId': 'av_inferno_lord',
+        'senderCustomAvatarBase64': '',
+        'senderRankPoints': 2980,
+        'senderWinStreak': 3,
+        'kind': 'text',
+        'text': 'سلام فرمانده‌ها! چه کسی برای نبرد ۲×۲ متحد آماده است؟ ⚔️🔥',
+        'sentAt': nowIso,
+      },
+    ]);
+    _globalChats.putIfAbsent('turkish', () => [
+      {
+        'id': 'gc_tr1',
+        'channel': 'turkish',
+        'fromId': 'seed_5',
+        'senderName': 'CommanderX',
+        'senderClanTag': 'PRO',
+        'senderFlagId': 'tur',
+        'senderAvatarId': 'av_commander',
+        'senderCustomAvatarBase64': '',
+        'senderRankPoints': 2150,
+        'senderWinStreak': 3,
+        'kind': 'text',
+        'text': 'Selam Komutanlar! 2v2 Müttefik savaşına hazır olan var mı? ⚔️🔥',
+        'sentAt': nowIso,
+      },
+    ]);
+    _globalChats.putIfAbsent('arabic', () => [
+      {
+        'id': 'gc_ar1',
+        'channel': 'arabic',
+        'fromId': 'seed_4',
+        'senderName': 'Tariq',
+        'senderClanTag': 'TITN',
+        'senderFlagId': 'irq',
+        'senderAvatarId': 'av_eagle_general',
+        'senderCustomAvatarBase64': '',
+        'senderRankPoints': 2490,
+        'senderWinStreak': 3,
+        'kind': 'text',
+        'text': 'أهلاً بالقادة! من جاهز لمعركة ٢×٢ حلفاء الآن؟ ⚔️🔥',
+        'sentAt': nowIso,
+      },
+    ]);
     _globalChats.putIfAbsent('global', () => [
       {
         'id': 'gc_g1',
@@ -801,10 +852,11 @@ class EmpireFrontServer {
       return _sendJson(req, {'ok': true, 'entry': entry});
     }
 
-    // --- GLOBAL & KURDISH WORLD CHAT API ---
+    // --- GLOBAL & NATIVE-LANGUAGE WORLD CHAT API ---
+    const validChannels = {'global', 'kurdish', 'persian', 'turkish', 'arabic'};
     if (path == '/api/global_chat/messages' && req.method == 'GET') {
       final ch = (req.uri.queryParameters['channel'] ?? 'global').trim();
-      final channel = (ch == 'kurdish') ? 'kurdish' : 'global';
+      final channel = validChannels.contains(ch) ? ch : 'global';
       _seedGlobalChatsIfEmpty();
       final msgs = _globalChats[channel] ?? const [];
       return _sendJson(req, {'ok': true, 'channel': channel, 'messages': msgs});
@@ -813,7 +865,7 @@ class EmpireFrontServer {
     if (path == '/api/global_chat/send' && req.method == 'POST') {
       final body = await _readJsonBody(req);
       final rawCh = ((body['channel'] as String?) ?? 'global').trim();
-      final channel = (rawCh == 'kurdish') ? 'kurdish' : 'global';
+      final channel = validChannels.contains(rawCh) ? rawCh : 'global';
       final fromId = ((body['fromId'] as String?) ?? '').trim();
       final text = ((body['text'] as String?) ?? '').trim();
       if (fromId.isEmpty || text.isEmpty || text.length > 360) {
