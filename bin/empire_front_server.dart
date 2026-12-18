@@ -89,6 +89,7 @@ class _GameRoom {
   String? hostClientId;
   final int stageNumber;
   final String mapId;
+  final String teamMode; // 'ffa' | '2v2_allies' | '1v1_duel'
   int maxPlayers;
   final List<_ConnectedClient> humans = [];
   bool started = false;
@@ -126,6 +127,7 @@ class _GameRoom {
     this.hostClientId,
     required this.stageNumber,
     required this.mapId,
+    this.teamMode = 'ffa',
     required this.maxPlayers,
   });
 
@@ -162,8 +164,12 @@ class EmpireFrontServer {
   final Map<String, Set<String>> _incomingRequests = {};
   final Map<String, List<Map<String, dynamic>>> _chats = {}; // sortedPairKey -> messages
   final Map<String, List<Map<String, dynamic>>> _clanChats = {}; // clanId -> messages
+  final Map<String, List<Map<String, dynamic>>> _globalChats = {}; // 'global' | 'kurdish' -> messages
+  final Map<String, Map<String, dynamic>> _clanSeasonScores = {}; // clanId -> weekly points
+  int _clanSeasonWeek = 0;
   final Map<String, Map<String, dynamic>> _tournamentScores = {}; // accountId -> entry
   final Map<String, Set<String>> _referrals = {}; // inviterCode -> set of redeemerAccountIds
+  final Map<String, List<Map<String, dynamic>>> _gemGifts = {}; // recipientAccountId -> gifts
   final List<Map<String, dynamic>> _clanWarLog = [];
   late final File _storeFile;
 
@@ -208,10 +214,25 @@ class EmpireFrontServer {
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
         });
+        final gc = decoded['globalChats'] as Map<String, dynamic>? ?? {};
+        gc.forEach((k, v) {
+          _globalChats[k] = (v as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        });
+        _clanSeasonWeek = (decoded['clanSeasonWeek'] as num?)?.toInt() ?? 0;
+        final csc = decoded['clanSeasonScores'] as Map<String, dynamic>? ?? {};
+        csc.forEach((k, v) => _clanSeasonScores[k] = Map<String, dynamic>.from(v as Map));
         final ts = decoded['tournamentScores'] as Map<String, dynamic>? ?? {};
         ts.forEach((k, v) => _tournamentScores[k] = Map<String, dynamic>.from(v as Map));
         final rf = decoded['referrals'] as Map<String, dynamic>? ?? {};
         rf.forEach((k, v) => _referrals[k] = (v as List).map((e) => e.toString()).toSet());
+        final gg = decoded['gemGifts'] as Map<String, dynamic>? ?? {};
+        gg.forEach((k, v) {
+          _gemGifts[k] = (v as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        });
       }
     } catch (_) {}
 
@@ -227,6 +248,110 @@ class EmpireFrontServer {
         _tournamentScores[t['accountId'] as String] = t;
       }
     }
+    _ensureCurrentClanSeasonWeek();
+    _seedGlobalChatsIfEmpty();
+  }
+
+  int _currentIsoWeekNumber() {
+    final now = DateTime.now().toUtc();
+    final epoch = DateTime.utc(2026, 1, 5); // Monday anchor
+    final days = now.difference(epoch).inDays;
+    return (days >= 0 ? (days ~/ 7) : 0) + 1;
+  }
+
+  void _ensureCurrentClanSeasonWeek() {
+    final cur = _currentIsoWeekNumber();
+    if (_clanSeasonWeek != cur || _clanSeasonScores.isEmpty) {
+      _clanSeasonWeek = cur;
+      _clanSeasonScores.clear();
+      final seedPts = {
+        'clan_world_elite': 1420,
+        'clan_titans': 1180,
+        'clan_apex': 890,
+        'clan_nova': 640,
+      };
+      for (final c in _clans.values) {
+        final cid = (c['id'] as String?) ?? '';
+        if (cid.isEmpty) continue;
+        _clanSeasonScores[cid] = {
+          'clanId': cid,
+          'tag': c['tag'] ?? 'CLN',
+          'name': c['name'] ?? 'Clan',
+          'flagId': c['flagId'] ?? 'usa',
+          'colorHex': c['colorHex'] ?? 0xFFFFD60A,
+          'weeklyPoints': seedPts[cid] ?? 120,
+          'warsWon': ((seedPts[cid] ?? 120) ~/ 180).clamp(1, 20),
+        };
+      }
+    }
+  }
+
+  void _seedGlobalChatsIfEmpty() {
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    _globalChats.putIfAbsent('kurdish', () => [
+      {
+        'id': 'gc_k1',
+        'channel': 'kurdish',
+        'fromId': 'seed_4',
+        'senderName': 'Tariq',
+        'senderClanTag': 'TITN',
+        'senderFlagId': 'irq',
+        'senderAvatarId': 'av_eagle_general',
+        'senderCustomAvatarBase64': '',
+        'senderRankPoints': 2490,
+        'senderWinStreak': 3,
+        'kind': 'text',
+        'text': 'سڵاو فەرماندەکان! کێ ئامادەیە بۆ شەڕی ٢×٢ هاوپەیمان؟ ⚔️🔥',
+        'sentAt': nowIso,
+      },
+      {
+        'id': 'gc_k2',
+        'channel': 'kurdish',
+        'fromId': 'seed_1',
+        'senderName': 'Marcus',
+        'senderClanTag': 'PRO',
+        'senderFlagId': 'usa',
+        'senderAvatarId': 'av_eagle_general',
+        'senderCustomAvatarBase64': '',
+        'senderRankPoints': 4350,
+        'senderWinStreak': 6,
+        'kind': 'text',
+        'text': 'کلانی [PRO] پێشەنگی جەنگی هەفتانەیە — بەخێربێن بۆ بەرەی ئیمپراتۆریەت! 👑🌍',
+        'sentAt': nowIso,
+      },
+    ]);
+    _globalChats.putIfAbsent('global', () => [
+      {
+        'id': 'gc_g1',
+        'channel': 'global',
+        'fromId': 'seed_1',
+        'senderName': 'Marcus',
+        'senderClanTag': 'PRO',
+        'senderFlagId': 'usa',
+        'senderAvatarId': 'av_eagle_general',
+        'senderCustomAvatarBase64': '',
+        'senderRankPoints': 4350,
+        'senderWinStreak': 6,
+        'kind': 'text',
+        'text': 'Welcome Commanders! Who wants a 2v2 Co-Op match on Europe? ⚔️🌍',
+        'sentAt': nowIso,
+      },
+      {
+        'id': 'gc_g2',
+        'channel': 'global',
+        'fromId': 'seed_2',
+        'senderName': 'Arthur',
+        'senderClanTag': 'APEX',
+        'senderFlagId': 'gbr',
+        'senderAvatarId': 'av_shadow_ops',
+        'senderCustomAvatarBase64': '',
+        'senderRankPoints': 3620,
+        'senderWinStreak': 4,
+        'kind': 'text',
+        'text': 'Apex Vanguard is recruiting active players for Weekly Clan Wars! 🏆💎',
+        'sentAt': nowIso,
+      },
+    ]);
   }
 
   void _saveStore() {
@@ -242,8 +367,12 @@ class EmpireFrontServer {
         'incomingRequests': _incomingRequests.map((k, v) => MapEntry(k, v.toList())),
         'chats': _chats,
         'clanChats': _clanChats,
+        'globalChats': _globalChats,
+        'clanSeasonWeek': _clanSeasonWeek,
+        'clanSeasonScores': _clanSeasonScores,
         'tournamentScores': _tournamentScores,
         'referrals': _referrals.map((k, v) => MapEntry(k, v.toList())),
+        'gemGifts': _gemGifts,
         'clanWarLog': _clanWarLog,
       }));
     } catch (_) {}
@@ -289,11 +418,11 @@ class EmpireFrontServer {
       ];
 
   List<Map<String, dynamic>> _seedProfiles() => [
-        {'accountId': 'seed_1', 'name': 'Marcus', 'clanTag': 'PRO', 'flagId': 'usa', 'rankPoints': 4350, 'wins': 84, 'matches': 108, 'stars': 210, 'stagesCleared': 82, 'avatarId': 'av_eagle_general', 'equippedMapThemeId': 'map_marble', 'equippedUnitSkinId': 'unit_gold_tanks', 'equippedEmblemId': 'emb_crown'},
-        {'accountId': 'seed_2', 'name': 'Arthur', 'clanTag': 'APEX', 'flagId': 'gbr', 'rankPoints': 3620, 'wins': 67, 'matches': 92, 'stars': 185, 'stagesCleared': 69, 'avatarId': 'av_shadow_ops', 'equippedMapThemeId': 'map_satellite', 'equippedUnitSkinId': 'unit_plasma_jets', 'equippedEmblemId': 'emb_eagle'},
-        {'accountId': 'seed_3', 'name': 'Kenji', 'clanTag': 'NOVA', 'flagId': 'jpn', 'rankPoints': 2980, 'wins': 52, 'matches': 74, 'stars': 152, 'stagesCleared': 56, 'avatarId': 'av_inferno_lord', 'equippedMapThemeId': 'map_atlas', 'equippedUnitSkinId': 'unit_shadow_drones', 'equippedEmblemId': 'emb_bolt'},
-        {'accountId': 'seed_4', 'name': 'Tariq', 'clanTag': 'TITN', 'flagId': 'irq', 'rankPoints': 2490, 'wins': 44, 'matches': 65, 'stars': 128, 'stagesCleared': 48, 'avatarId': 'av_eagle_general', 'equippedMapThemeId': 'map_obsidian', 'equippedUnitSkinId': 'unit_crimson_missile', 'equippedEmblemId': 'emb_eagle'},
-        {'accountId': 'seed_5', 'name': 'CommanderX', 'clanTag': 'PRO', 'flagId': 'deu', 'rankPoints': 2150, 'wins': 39, 'matches': 58, 'stars': 114, 'stagesCleared': 42, 'avatarId': 'av_commander', 'equippedMapThemeId': 'map_satellite', 'equippedUnitSkinId': 'unit_gold_tanks', 'equippedEmblemId': 'emb_bolt'},
+        {'accountId': 'seed_1', 'name': 'Marcus', 'clanTag': 'PRO', 'flagId': 'usa', 'rankPoints': 4350, 'wins': 84, 'matches': 108, 'stars': 210, 'stagesCleared': 82, 'avatarId': 'av_eagle_general', 'equippedMapThemeId': 'map_marble', 'equippedUnitSkinId': 'unit_gold_tanks', 'equippedEmblemId': 'emb_crown', 'hasFlagTerritoryPack': true, 'equippedDefenseSystemId': 'def_solar_prism', 'equippedDefenseLevel': 5, 'equippedShipSkinId': 'ship_crimson_carrier', 'equippedShipLevel': 5, 'equippedAirstrikeSkinId': 'air_cryo_viper', 'equippedAirstrikeLevel': 5, 'equippedMissileSkinId': 'missile_imperial_solar', 'equippedMissileLevel': 5},
+        {'accountId': 'seed_2', 'name': 'Arthur', 'clanTag': 'APEX', 'flagId': 'gbr', 'rankPoints': 3620, 'wins': 67, 'matches': 92, 'stars': 185, 'stagesCleared': 69, 'avatarId': 'av_shadow_ops', 'equippedMapThemeId': 'map_satellite', 'equippedUnitSkinId': 'unit_plasma_jets', 'equippedEmblemId': 'emb_eagle', 'hasFlagTerritoryPack': true, 'equippedDefenseSystemId': 'def_tesla_spire', 'equippedDefenseLevel': 5, 'equippedShipSkinId': 'ship_dreadnought', 'equippedShipLevel': 4, 'equippedAirstrikeSkinId': 'air_golden_falcon', 'equippedAirstrikeLevel': 5, 'equippedMissileSkinId': 'missile_quantum', 'equippedMissileLevel': 4},
+        {'accountId': 'seed_3', 'name': 'Kenji', 'clanTag': 'NOVA', 'flagId': 'jpn', 'rankPoints': 2980, 'wins': 52, 'matches': 74, 'stars': 152, 'stagesCleared': 56, 'avatarId': 'av_inferno_lord', 'equippedMapThemeId': 'map_atlas', 'equippedUnitSkinId': 'unit_shadow_drones', 'equippedEmblemId': 'emb_bolt', 'hasFlagTerritoryPack': true, 'equippedDefenseSystemId': 'def_iron_dome', 'equippedDefenseLevel': 4, 'equippedShipSkinId': 'ship_cyber', 'equippedShipLevel': 4, 'equippedAirstrikeSkinId': 'air_shadow_b2', 'equippedAirstrikeLevel': 4, 'equippedMissileSkinId': 'missile_hellfire', 'equippedMissileLevel': 4},
+        {'accountId': 'seed_4', 'name': 'Tariq', 'clanTag': 'TITN', 'flagId': 'irq', 'rankPoints': 2490, 'wins': 44, 'matches': 65, 'stars': 128, 'stagesCleared': 48, 'avatarId': 'av_eagle_general', 'equippedMapThemeId': 'map_obsidian', 'equippedUnitSkinId': 'unit_crimson_missile', 'equippedEmblemId': 'emb_eagle', 'hasFlagTerritoryPack': true, 'equippedDefenseSystemId': 'def_gold_bastion', 'equippedDefenseLevel': 4, 'equippedShipSkinId': 'ship_crimson_carrier', 'equippedShipLevel': 3, 'equippedAirstrikeSkinId': 'air_golden_falcon', 'equippedAirstrikeLevel': 4, 'equippedMissileSkinId': 'missile_hellfire', 'equippedMissileLevel': 4},
+        {'accountId': 'seed_5', 'name': 'CommanderX', 'clanTag': 'PRO', 'flagId': 'deu', 'rankPoints': 2150, 'wins': 39, 'matches': 58, 'stars': 114, 'stagesCleared': 42, 'avatarId': 'av_commander', 'equippedMapThemeId': 'map_satellite', 'equippedUnitSkinId': 'unit_gold_tanks', 'equippedEmblemId': 'emb_bolt', 'hasFlagTerritoryPack': true, 'equippedDefenseSystemId': 'def_hex_dome', 'equippedDefenseLevel': 4, 'equippedShipSkinId': 'ship_dreadnought', 'equippedShipLevel': 3, 'equippedAirstrikeSkinId': 'air_shadow_b2', 'equippedAirstrikeLevel': 3, 'equippedMissileSkinId': 'missile_quantum', 'equippedMissileLevel': 3},
         {'accountId': 'seed_6', 'name': 'Lucas', 'clanTag': 'APEX', 'flagId': 'fra', 'rankPoints': 1740, 'wins': 31, 'matches': 49, 'stars': 95, 'stagesCleared': 36, 'avatarId': 'av_shadow_ops', 'equippedMapThemeId': 'map_atlas', 'equippedUnitSkinId': 'unit_shadow_drones', 'equippedEmblemId': 'emb_bolt'},
         {'accountId': 'seed_7', 'name': 'Sakura', 'clanTag': 'NOVA', 'flagId': 'jpn', 'rankPoints': 1420, 'wins': 26, 'matches': 41, 'stars': 80, 'stagesCleared': 31, 'avatarId': 'av_commander', 'equippedMapThemeId': 'map_obsidian', 'equippedUnitSkinId': 'unit_plasma_jets', 'equippedEmblemId': 'emb_none'},
         {'accountId': 'seed_8', 'name': 'Matteo', 'clanTag': 'TITN', 'flagId': 'ita', 'rankPoints': 1120, 'wins': 22, 'matches': 36, 'stars': 68, 'stagesCleared': 26, 'avatarId': 'av_eagle_general', 'equippedMapThemeId': 'map_obsidian', 'equippedUnitSkinId': 'unit_classic', 'equippedEmblemId': 'emb_bolt'},
@@ -362,6 +491,86 @@ class EmpireFrontServer {
       });
     }
 
+    // --- PLAYER-TO-PLAYER GEM GIFTING API ---
+    if (path == '/api/gifts/send' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final fromId = ((body['fromId'] as String?) ?? '').trim();
+      final fromName = ((body['fromName'] as String?) ?? 'Commander').trim();
+      final fromFlagId = ((body['fromFlagId'] as String?) ?? 'usa').trim();
+      final toId = ((body['toId'] as String?) ?? '').trim();
+      final amount = (body['amount'] as num?)?.toInt() ?? 0;
+      final message = ((body['message'] as String?) ?? '').trim();
+
+      if (fromId.isEmpty || toId.isEmpty || fromId == toId || amount < 5 || amount > 10000) {
+        return _sendJson(req, {'ok': false, 'error': 'invalid_gift'}, status: 400);
+      }
+
+      final gift = {
+        'id': 'gift_${DateTime.now().microsecondsSinceEpoch}',
+        'fromId': fromId,
+        'fromName': fromName.isNotEmpty ? fromName : 'Commander',
+        'fromFlagId': fromFlagId,
+        'toId': toId,
+        'amount': amount,
+        'message': message.length > 120 ? message.substring(0, 120) : message,
+        'sentAt': DateTime.now().toUtc().toIso8601String(),
+        'claimed': false,
+      };
+      final inbox = _gemGifts.putIfAbsent(toId, () => <Map<String, dynamic>>[]);
+      inbox.insert(0, gift);
+      if (inbox.length > 50) inbox.removeLast();
+      _saveStore();
+      return _sendJson(req, {'ok': true, 'gift': gift});
+    }
+
+    if (path == '/api/gifts/inbox' && req.method == 'GET') {
+      final accountId = (req.uri.queryParameters['accountId'] ?? '').trim();
+      final list = _gemGifts[accountId] ?? const <Map<String, dynamic>>[];
+      int unclaimedCount = 0;
+      int unclaimedGems = 0;
+      for (final g in list) {
+        if (g['claimed'] != true) {
+          unclaimedCount++;
+          unclaimedGems += (g['amount'] as num?)?.toInt() ?? 0;
+        }
+      }
+      return _sendJson(req, {
+        'ok': true,
+        'gifts': list,
+        'unclaimedCount': unclaimedCount,
+        'unclaimedGems': unclaimedGems,
+      });
+    }
+
+    if (path == '/api/gifts/claim' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final accountId = ((body['accountId'] as String?) ?? '').trim();
+      final giftId = ((body['giftId'] as String?) ?? '').trim();
+      final inbox = _gemGifts[accountId];
+      if (inbox == null || inbox.isEmpty) {
+        return _sendJson(req, {'ok': false, 'error': 'no_gifts'}, status: 404);
+      }
+      int claimedGems = 0;
+      int claimedCount = 0;
+      for (final g in inbox) {
+        if (g['claimed'] == true) continue;
+        if (giftId == 'all' || g['id'] == giftId) {
+          g['claimed'] = true;
+          claimedGems += (g['amount'] as num?)?.toInt() ?? 0;
+          claimedCount++;
+        }
+      }
+      if (claimedCount == 0) {
+        return _sendJson(req, {'ok': false, 'error': 'already_claimed'}, status: 400);
+      }
+      _saveStore();
+      return _sendJson(req, {
+        'ok': true,
+        'claimedGems': claimedGems,
+        'claimedCount': claimedCount,
+      });
+    }
+
     // --- INVITE FRIENDS REFERRAL API ---
     if (path == '/api/referral/status' && req.method == 'GET') {
       final code = (req.uri.queryParameters['code'] ?? '').trim().toUpperCase();
@@ -408,18 +617,41 @@ class EmpireFrontServer {
         'clanTag': (saveData['clanTag'] as String?) ?? '',
         'flagId': (saveData['selectedFlagId'] as String?) ?? 'usa',
         'avatarId': (saveData['equippedAvatarId'] as String?) ?? 'av_commander',
+        'customAvatarBase64': (() {
+          final raw = (saveData['customAvatarBase64'] as String?) ?? '';
+          return raw.length <= 220000 ? raw : '';
+        })(),
         'equippedMapThemeId':
             (saveData['equippedMapThemeId'] as String?) ?? 'map_obsidian',
         'equippedUnitSkinId':
             (saveData['equippedUnitSkinId'] as String?) ?? 'unit_classic',
         'equippedEmblemId':
             (saveData['equippedEmblemId'] as String?) ?? 'emb_none',
+        'hasFlagTerritoryPack':
+            (saveData['hasFlagTerritoryPack'] as bool?) ?? false,
+        'equippedDefenseSystemId':
+            (saveData['equippedDefenseSystemId'] as String?) ?? 'def_border_wall',
+        'equippedDefenseLevel':
+            (saveData['equippedDefenseLevel'] as num?)?.toInt() ?? 1,
+        'equippedShipSkinId':
+            (saveData['equippedShipSkinId'] as String?) ?? 'ship_classic',
+        'equippedShipLevel':
+            (saveData['equippedShipLevel'] as num?)?.toInt() ?? 1,
+        'equippedAirstrikeSkinId':
+            (saveData['equippedAirstrikeSkinId'] as String?) ?? 'air_classic',
+        'equippedAirstrikeLevel':
+            (saveData['equippedAirstrikeLevel'] as num?)?.toInt() ?? 1,
+        'equippedMissileSkinId':
+            (saveData['equippedMissileSkinId'] as String?) ?? 'missile_classic',
+        'equippedMissileLevel':
+            (saveData['equippedMissileLevel'] as num?)?.toInt() ?? 1,
         'unlockedAchievements': (saveData['unlockedAchievements'] is List)
             ? (saveData['unlockedAchievements'] as List)
                 .map((e) => e.toString())
                 .toList()
             : const <String>[],
         'rankPoints': (saveData['rankPoints'] as num?)?.toInt() ?? 0,
+        'winStreak': (saveData['winStreak'] as num?)?.toInt() ?? 0,
         'wins': (saveData['wins'] as num?)?.toInt() ?? 0,
         'matches': (saveData['matches'] as num?)?.toInt() ?? 0,
         'stars': (saveData['totalStars'] as num?)?.toInt() ?? 0,
@@ -567,6 +799,104 @@ class EmpireFrontServer {
       if (_clanWarLog.length > 40) _clanWarLog.removeLast();
       _saveStore();
       return _sendJson(req, {'ok': true, 'entry': entry});
+    }
+
+    // --- GLOBAL & KURDISH WORLD CHAT API ---
+    if (path == '/api/global_chat/messages' && req.method == 'GET') {
+      final ch = (req.uri.queryParameters['channel'] ?? 'global').trim();
+      final channel = (ch == 'kurdish') ? 'kurdish' : 'global';
+      _seedGlobalChatsIfEmpty();
+      final msgs = _globalChats[channel] ?? const [];
+      return _sendJson(req, {'ok': true, 'channel': channel, 'messages': msgs});
+    }
+
+    if (path == '/api/global_chat/send' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final rawCh = ((body['channel'] as String?) ?? 'global').trim();
+      final channel = (rawCh == 'kurdish') ? 'kurdish' : 'global';
+      final fromId = ((body['fromId'] as String?) ?? '').trim();
+      final text = ((body['text'] as String?) ?? '').trim();
+      if (fromId.isEmpty || text.isEmpty || text.length > 360) {
+        return _sendJson(req, {'ok': false, 'error': 'invalid_message'}, status: 400);
+      }
+      final prof = _profiles[fromId];
+      final rawAvatar = ((body['senderCustomAvatarBase64'] as String?) ??
+          (prof?['customAvatarBase64'] as String?) ??
+          '');
+      final msg = {
+        'id': 'gc_${DateTime.now().microsecondsSinceEpoch}',
+        'channel': channel,
+        'fromId': fromId,
+        'senderName': ((body['senderName'] as String?) ??
+            (prof?['name'] as String?) ??
+            'Commander'),
+        'senderClanTag': ((body['senderClanTag'] as String?) ??
+            (prof?['clanTag'] as String?) ??
+            ''),
+        'senderFlagId': ((body['senderFlagId'] as String?) ??
+            (prof?['flagId'] as String?) ??
+            'krd'),
+        'senderAvatarId': ((body['senderAvatarId'] as String?) ??
+            (prof?['avatarId'] as String?) ??
+            'av_commander'),
+        'senderCustomAvatarBase64': rawAvatar.length <= 220000 ? rawAvatar : '',
+        'senderRankPoints': (body['senderRankPoints'] as num?)?.toInt() ??
+            (prof?['rankPoints'] as num?)?.toInt() ??
+            0,
+        'senderWinStreak': (body['senderWinStreak'] as num?)?.toInt() ??
+            (prof?['winStreak'] as num?)?.toInt() ??
+            0,
+        'kind': ((body['kind'] as String?) ?? 'text'),
+        'text': text,
+        'sentAt': DateTime.now().toUtc().toIso8601String(),
+      };
+      final list = _globalChats.putIfAbsent(channel, () => <Map<String, dynamic>>[]);
+      list.add(msg);
+      if (list.length > 100) list.removeRange(0, list.length - 100);
+      _saveStore();
+      return _sendJson(req, {'ok': true, 'message': msg});
+    }
+
+    // --- WEEKLY CLAN WARS SEASON API ---
+    if (path == '/api/clans/season' && req.method == 'GET') {
+      _ensureCurrentClanSeasonWeek();
+      final standings = _clanSeasonScores.values.toList()
+        ..sort((a, b) => ((b['weeklyPoints'] as num?)?.toInt() ?? 0)
+            .compareTo((a['weeklyPoints'] as num?)?.toInt() ?? 0));
+      return _sendJson(req, {
+        'ok': true,
+        'weekNumber': _clanSeasonWeek,
+        'standings': standings.take(30).toList(),
+      });
+    }
+
+    if (path == '/api/clans/season/contribute' && req.method == 'POST') {
+      _ensureCurrentClanSeasonWeek();
+      final body = await _readJsonBody(req);
+      final clanId = ((body['clanId'] as String?) ?? '').trim();
+      final delta = ((body['points'] as num?)?.toInt() ?? 0).clamp(0, 500);
+      if (clanId.isEmpty || delta <= 0) {
+        return _sendJson(req, {'ok': false, 'error': 'invalid_clan'}, status: 400);
+      }
+      final clan = _clans[clanId];
+      final existing = _clanSeasonScores.putIfAbsent(clanId, () => {
+        'clanId': clanId,
+        'tag': clan?['tag'] ?? ((body['clanTag'] as String?) ?? 'CLN'),
+        'name': clan?['name'] ?? ((body['clanName'] as String?) ?? 'Clan'),
+        'flagId': clan?['flagId'] ?? ((body['flagId'] as String?) ?? 'krd'),
+        'colorHex': clan?['colorHex'] ?? 0xFFFFD60A,
+        'weeklyPoints': 0,
+        'warsWon': 0,
+      });
+      existing['weeklyPoints'] =
+          ((existing['weeklyPoints'] as num?)?.toInt() ?? 0) + delta;
+      existing['warsWon'] =
+          ((existing['warsWon'] as num?)?.toInt() ?? 0) + 1;
+      if (clan != null) {
+        clan['totalPoints'] = ((clan['totalPoints'] as num?)?.toInt() ?? 0) + delta;
+      }
+      _saveStore();
+      return _sendJson(req, {'ok': true, 'weekNumber': _clanSeasonWeek, 'entry': existing});
     }
 
     // --- CLAN CHAT & WAR RALLY API ---
@@ -904,7 +1234,12 @@ class EmpireFrontServer {
 
     final stageNumber = (data['stageNumber'] as num?)?.toInt() ?? 0;
     final mapId = (data['mapId'] as String?) ?? 'country_italy';
-    final totalArmies = ((data['totalArmies'] as num?)?.toInt() ?? 6).clamp(2, 12);
+    final teamMode = (data['teamMode'] as String?) ?? 'ffa';
+    final totalArmies = teamMode == '2v2_allies'
+        ? 4
+        : (teamMode == '1v1_duel'
+            ? 2
+            : ((data['totalArmies'] as num?)?.toInt() ?? 6).clamp(2, 12));
 
     final roomId = 'priv_${_nextRoomSeq++}';
     final code = _generateUniqueRoomCode();
@@ -914,6 +1249,7 @@ class EmpireFrontServer {
       hostClientId: client.clientId,
       stageNumber: stageNumber,
       mapId: mapId,
+      teamMode: teamMode,
       maxPlayers: totalArmies,
     );
     room.countdownSec = 0; // Private rooms wait for Host to press Start!
@@ -932,6 +1268,7 @@ class EmpireFrontServer {
       'myClientId': client.clientId,
       'stageNumber': room.stageNumber,
       'mapId': room.mapId,
+      'teamMode': room.teamMode,
       'countdownSec': 0,
       'maxPlayers': room.maxPlayers,
       'players': room.lobbyPlayersJson(),
@@ -972,6 +1309,7 @@ class EmpireFrontServer {
       'myClientId': client.clientId,
       'stageNumber': room.stageNumber,
       'mapId': room.mapId,
+      'teamMode': room.teamMode,
       'countdownSec': 0,
       'maxPlayers': room.maxPlayers,
       'players': room.lobbyPlayersJson(),
@@ -1339,6 +1677,13 @@ class EmpireFrontServer {
       });
     }
 
+    if (room.teamMode == '2v2_allies' && seats.length >= 4) {
+      room.alliances[2] = {3};
+      room.alliances[3] = {2};
+      room.alliances[4] = {5};
+      room.alliances[5] = {4};
+    }
+
     for (final h in room.humans) {
       h.send({
         'type': 'match_start',
@@ -1347,6 +1692,7 @@ class EmpireFrontServer {
         'yourArmyId': h.armyId,
         'stageNumber': room.stageNumber,
         'mapId': room.mapId,
+        'teamMode': room.teamMode,
         'totalArmies': seats.length,
         'seats': seats,
       });
