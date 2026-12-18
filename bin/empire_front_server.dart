@@ -909,6 +909,32 @@ class EmpireFrontServer {
       return _sendJson(req, {'ok': true, 'message': msg});
     }
 
+    if (path == '/api/global_chat/react' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final rawCh = ((body['channel'] as String?) ?? 'global').trim();
+      final channel = validChannels.contains(rawCh) ? rawCh : 'global';
+      final msgId = ((body['messageId'] as String?) ?? '').trim();
+      final emoji = ((body['emoji'] as String?) ?? '').trim();
+      const allowedEmojis = {'🔥', '👏', '😂', '⚔️', '❤️'};
+      if (msgId.isEmpty || !allowedEmojis.contains(emoji)) {
+        return _sendJson(req, {'ok': false, 'error': 'invalid_reaction'}, status: 400);
+      }
+      final list = _globalChats[channel] ?? const <Map<String, dynamic>>[];
+      for (final m in list) {
+        if (m['id'] == msgId) {
+          final rx = (m['reactions'] as Map?)?.map(
+                (k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0),
+              ) ??
+              <String, int>{};
+          rx[emoji] = (rx[emoji] ?? 0) + 1;
+          m['reactions'] = rx;
+          _saveStore();
+          return _sendJson(req, {'ok': true, 'reactions': rx});
+        }
+      }
+      return _sendJson(req, {'ok': false, 'error': 'not_found'}, status: 404);
+    }
+
     // --- WEEKLY CLAN WARS SEASON API ---
     if (path == '/api/clans/season' && req.method == 'GET') {
       _ensureCurrentClanSeasonWeek();
@@ -989,6 +1015,31 @@ class EmpireFrontServer {
       if (list.length > 120) list.removeRange(0, list.length - 120);
       _saveStore();
       return _sendJson(req, {'ok': true, 'message': msg});
+    }
+
+    if (path == '/api/clan_chat/react' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final clanId = ((body['clanId'] as String?) ?? '').trim();
+      final msgId = ((body['messageId'] as String?) ?? '').trim();
+      final emoji = ((body['emoji'] as String?) ?? '').trim();
+      const allowedEmojis = {'🔥', '👏', '😂', '⚔️', '❤️'};
+      if (clanId.isEmpty || msgId.isEmpty || !allowedEmojis.contains(emoji)) {
+        return _sendJson(req, {'ok': false, 'error': 'invalid_reaction'}, status: 400);
+      }
+      final list = _clanChats[clanId] ?? const <Map<String, dynamic>>[];
+      for (final m in list) {
+        if (m['id'] == msgId) {
+          final rx = (m['reactions'] as Map?)?.map(
+                (k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0),
+              ) ??
+              <String, int>{};
+          rx[emoji] = (rx[emoji] ?? 0) + 1;
+          m['reactions'] = rx;
+          _saveStore();
+          return _sendJson(req, {'ok': true, 'reactions': rx});
+        }
+      }
+      return _sendJson(req, {'ok': false, 'error': 'not_found'}, status: 404);
     }
 
     // --- WEEKLY TOURNAMENT API ---
