@@ -831,7 +831,8 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
       String assignedId = currentAccountId;
       if (assignedId.isEmpty || _authIdentityIndex.values.contains(assignedId)) {
         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        final suffix = List.generate(6, (_) => chars[_rng.nextInt(chars.length)]).join();
+        final rnd = math.Random.secure();
+        final suffix = List.generate(6, (_) => chars[rnd.nextInt(chars.length)]).join();
         assignedId = 'EF-$suffix';
       }
       _authIdentityIndex[identityKey] = assignedId;
