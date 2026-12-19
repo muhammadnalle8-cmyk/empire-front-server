@@ -884,6 +884,25 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
       return _sendJson(req, {'ok': true, 'deleted': true});
     }
 
+    // --- UGC CONTENT & USER MODERATION REPORTS (Apple Guideline 1.2) ---
+    if (path == '/api/moderation/report' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final targetAccountId = ((body['targetAccountId'] as String?) ?? '').trim();
+      final reporterId = ((body['reporterId'] as String?) ?? '').trim();
+      final reason = ((body['reason'] as String?) ?? 'inappropriate').trim();
+      final contentType = ((body['contentType'] as String?) ?? 'chat').trim();
+      final contentSnippet = ((body['contentSnippet'] as String?) ?? '').trim();
+      stderr.writeln(
+        '[MODERATION REPORT] by=$reporterId target=$targetAccountId '
+        'type=$contentType reason=$reason snippet="${contentSnippet.length > 120 ? contentSnippet.substring(0, 120) : contentSnippet}"',
+      );
+      return _sendJson(req, {
+        'ok': true,
+        'reported': true,
+        'receivedAt': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
+
     // --- GLOBAL & COUNTRY FULL LEADERBOARD API (#1 to End + Exact Player Rank!) ---
     if (path == '/api/leaderboard' && req.method == 'GET') {
       final flagFilter = (req.uri.queryParameters['flagId'] ?? '').trim();
