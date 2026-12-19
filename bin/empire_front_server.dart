@@ -542,6 +542,74 @@ class EmpireFrontServer {
       });
     }
 
+    if (path == '/' || path == '/support') {
+      req.response.statusCode = HttpStatus.ok;
+      req.response.headers.contentType = ContentType.html;
+      req.response.write('''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Empire Front: Conquest — Support</title>
+<style>
+body{margin:0;background:#040A17;color:#E2E8F0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;line-height:1.6}
+.wrap{max-width:740px;margin:40px auto;padding:28px;background:#0B162C;border:1px solid #1E3A5F;border-radius:18px}
+h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
+.badge{display:inline-block;background:#102542;border:1px solid #38BDF8;padding:4px 10px;border-radius:999px;font-size:13px;color:#7DD3FC}
+</style>
+</head>
+<body><div class="wrap">
+<span class="badge">Empire Front: Conquest</span>
+<h1>Player Support &amp; Help Center</h1>
+<p>Welcome to the official support page for <strong>Empire Front: Conquest</strong> — Real-Time Territory Strategy Game for iOS and Android.</p>
+<h2>Need Help?</h2>
+<ul>
+<li><strong>Account &amp; Cloud Sync:</strong> Save or restore your progress anytime using your Commander ID inside the Profile tab.</li>
+<li><strong>In-App Purchases:</strong> All purchases are securely processed by Apple App Store or Google Play. Tap <em>Restore Purchases</em> in the Shop tab if you reinstall the app.</li>
+<li><strong>Report a Bug or Player:</strong> Contact our support team directly by email and include your Commander ID.</li>
+</ul>
+<h2>Contact Us</h2>
+<p>Email: <a href="mailto:muhammadnalle8@gmail.com">muhammadnalle8@gmail.com</a></p>
+<p><a href="/privacy">View Privacy Policy</a></p>
+</div></body></html>''');
+      await req.response.close();
+      return;
+    }
+
+    if (path == '/privacy') {
+      req.response.statusCode = HttpStatus.ok;
+      req.response.headers.contentType = ContentType.html;
+      req.response.write('''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Empire Front: Conquest — Privacy Policy</title>
+<style>
+body{margin:0;background:#040A17;color:#E2E8F0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;line-height:1.65}
+.wrap{max-width:760px;margin:40px auto;padding:28px;background:#0B162C;border:1px solid #1E3A5F;border-radius:18px}
+h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Privacy Policy — Empire Front: Conquest</h1>
+<p><em>Last updated: December 2026</em></p>
+<p>Empire Front: Conquest respects your privacy. This policy explains what limited gameplay information we process to provide multiplayer matches, leaderboards, clans, and optional chat features.</p>
+<h2>1. Information We Collect</h2>
+<ul>
+<li><strong>Gameplay Profile:</strong> Your chosen Commander display name, country flag selection, clan tag, rank points, campaign progress, and an anonymous generated Commander ID (e.g., <code>EF-XXXX</code>). No email or real name is required to play.</li>
+<li><strong>Optional Custom Avatar:</strong> If you choose a profile image from your photo library, it is resized locally and stored solely to display your avatar inside the game.</li>
+<li><strong>Optional Chat &amp; Voice:</strong> Messages, emoji reactions, and optional voice notes sent in Friend, Clan, or World Chat are transmitted through our game server to deliver them to other players. Microphone access is used strictly when you activate voice chat or record a voice note.</li>
+<li><strong>In-App Purchases:</strong> Payments are processed exclusively by Apple App Store / Google Play. We never collect or store your payment card details.</li>
+</ul>
+<h2>2. How We Use Information</h2>
+<p>We use gameplay data solely to run real-time multiplayer matches, sync your game progress across devices, display leaderboards and clan rankings, and prevent abuse. We do <strong>not</strong> sell your personal data and do <strong>not</strong> track you across third-party apps or websites.</p>
+<h2>3. Data Deletion &amp; Contact</h2>
+<p>You may request deletion of your Commander ID and associated cloud save or chat data at any time by emailing <a href="mailto:muhammadnalle8@gmail.com">muhammadnalle8@gmail.com</a>.</p>
+<p><a href="/support">Back to Support</a></p>
+</div></body></html>''');
+      await req.response.close();
+      return;
+    }
+
     // --- PLAYER-TO-PLAYER GEM GIFTING API ---
     if (path == '/api/gifts/send' && req.method == 'POST') {
       final body = await _readJsonBody(req);
