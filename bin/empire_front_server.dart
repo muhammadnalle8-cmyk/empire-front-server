@@ -170,6 +170,7 @@ class EmpireFrontServer {
   final Map<String, Map<String, dynamic>> _tournamentScores = {}; // accountId -> entry
   final Map<String, Set<String>> _referrals = {}; // inviterCode -> set of redeemerAccountIds
   final Map<String, List<Map<String, dynamic>>> _gemGifts = {}; // recipientAccountId -> gifts
+  final Map<String, String> _authIdentityIndex = {}; // 'apple:<sub/uid>' | 'google:<uid>' -> accountId
   final List<Map<String, dynamic>> _clanWarLog = [];
   late final File _storeFile;
 
@@ -233,6 +234,8 @@ class EmpireFrontServer {
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
         });
+        final ai = decoded['authIdentityIndex'] as Map<String, dynamic>? ?? {};
+        ai.forEach((k, v) => _authIdentityIndex[k] = v.toString());
       }
     } catch (_) {}
 
@@ -424,6 +427,7 @@ class EmpireFrontServer {
         'tournamentScores': _tournamentScores,
         'referrals': _referrals.map((k, v) => MapEntry(k, v.toList())),
         'gemGifts': _gemGifts,
+        'authIdentityIndex': _authIdentityIndex,
         'clanWarLog': _clanWarLog,
       }));
     } catch (_) {}
@@ -792,6 +796,91 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
         return _sendJson(req, {'ok': false, 'error': 'not_found'}, status: 404);
       }
       return _sendJson(req, {'ok': true, 'record': record});
+    }
+
+    // --- NATIVE SIGN IN WITH APPLE & GOOGLE CLOUD ACCOUNT LOGIN ---
+    if (path == '/api/cloud/auth_login' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final provider = ((body['provider'] as String?) ?? '').trim().toLowerCase();
+      final providerUserId = ((body['providerUserId'] as String?) ?? '').trim();
+      final currentAccountId = ((body['currentAccountId'] as String?) ?? '').trim();
+      final displayName = ((body['displayName'] as String?) ?? '').trim();
+      final email = ((body['email'] as String?) ?? '').trim();
+      final incomingSave = body['save'] as Map<String, dynamic>?;
+
+      if ((provider != 'apple' && provider != 'google') || providerUserId.isEmpty) {
+        return _sendJson(req, {'ok': false, 'error': 'invalid_auth'}, status: 400);
+      }
+
+      final identityKey = '$provider:$providerUserId';
+      final existingAccountId = _authIdentityIndex[identityKey];
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+
+      if (existingAccountId != null && existingAccountId.isNotEmpty) {
+        final rec = _cloudSaves[existingAccountId];
+        return _sendJson(req, {
+          'ok': true,
+          'isNew': false,
+          'accountId': existingAccountId,
+          'provider': provider,
+          'record': rec,
+        });
+      }
+
+      // Bind new Apple/Google identity to current accountId (or mint fresh EF-XXXXXX)
+      String assignedId = currentAccountId;
+      if (assignedId.isEmpty || _authIdentityIndex.values.contains(assignedId)) {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        final suffix = List.generate(6, (_) => chars[_rng.nextInt(chars.length)]).join();
+        assignedId = 'EF-$suffix';
+      }
+      _authIdentityIndex[identityKey] = assignedId;
+      if (incomingSave != null) {
+        _cloudSaves[assignedId] = {
+          'accountId': assignedId,
+          'provider': provider,
+          'providerUserId': providerUserId,
+          'email': email,
+          'displayName': displayName,
+          'updatedAt': nowIso,
+          'save': incomingSave,
+        };
+      }
+      _saveStore();
+      return _sendJson(req, {
+        'ok': true,
+        'isNew': true,
+        'accountId': assignedId,
+        'provider': provider,
+        'record': _cloudSaves[assignedId],
+      });
+    }
+
+    // --- PERMANENT ACCOUNT DELETION (Apple App Review Guideline 5.1.1(v)) ---
+    if (path == '/api/cloud/delete' && req.method == 'POST') {
+      final body = await _readJsonBody(req);
+      final accountId = ((body['accountId'] as String?) ?? '').trim();
+      final provider = ((body['provider'] as String?) ?? '').trim().toLowerCase();
+      final providerUserId = ((body['providerUserId'] as String?) ?? '').trim();
+      if (accountId.isEmpty) {
+        return _sendJson(req, {'ok': false, 'error': 'missing_accountId'}, status: 400);
+      }
+      _cloudSaves.remove(accountId);
+      _profiles.remove(accountId);
+      _friends.remove(accountId);
+      _incomingRequests.remove(accountId);
+      _gemGifts.remove(accountId);
+      _tournamentScores.remove(accountId);
+      for (final fSet in _friends.values) {
+        fSet.remove(accountId);
+      }
+      _authIdentityIndex.removeWhere((k, v) =>
+          v == accountId ||
+          (provider.isNotEmpty &&
+              providerUserId.isNotEmpty &&
+              k == '$provider:$providerUserId'));
+      _saveStore();
+      return _sendJson(req, {'ok': true, 'deleted': true});
     }
 
     // --- GLOBAL & COUNTRY FULL LEADERBOARD API (#1 to End + Exact Player Rank!) ---
