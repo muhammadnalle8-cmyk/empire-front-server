@@ -768,6 +768,9 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
             (saveData['equippedMissileSkinId'] as String?) ?? 'missile_classic',
         'equippedMissileLevel':
             (saveData['equippedMissileLevel'] as num?)?.toInt() ?? 1,
+        'vipLevel': (saveData['vipLevel'] as num?)?.toInt() ?? 0,
+        'equippedGlobeSkinId':
+            (saveData['equippedGlobeSkinId'] as String?) ?? 'globe_classic',
         'unlockedAchievements': (saveData['unlockedAchievements'] is List)
             ? (saveData['unlockedAchievements'] as List)
                 .map((e) => e.toString())
@@ -1074,6 +1077,9 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
             0,
         'senderWinStreak': (body['senderWinStreak'] as num?)?.toInt() ??
             (prof?['winStreak'] as num?)?.toInt() ??
+            0,
+        'senderVipLevel': (body['senderVipLevel'] as num?)?.toInt() ??
+            (prof?['vipLevel'] as num?)?.toInt() ??
             0,
         'kind': ((body['kind'] as String?) ?? 'text'),
         'text': text,
