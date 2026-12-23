@@ -771,6 +771,8 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
         'vipLevel': (saveData['vipLevel'] as num?)?.toInt() ?? 0,
         'equippedGlobeSkinId':
             (saveData['equippedGlobeSkinId'] as String?) ?? 'globe_classic',
+        'equippedAvatarFrameId':
+            (saveData['equippedAvatarFrameId'] as String?) ?? 'frame_none',
         'unlockedAchievements': (saveData['unlockedAchievements'] is List)
             ? (saveData['unlockedAchievements'] as List)
                 .map((e) => e.toString())
@@ -1081,6 +1083,9 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
         'senderVipLevel': (body['senderVipLevel'] as num?)?.toInt() ??
             (prof?['vipLevel'] as num?)?.toInt() ??
             0,
+        'senderAvatarFrameId': (body['senderAvatarFrameId'] as String?) ??
+            (prof?['equippedAvatarFrameId'] as String?) ??
+            'frame_none',
         'kind': ((body['kind'] as String?) ?? 'text'),
         'text': text,
         'sentAt': DateTime.now().toUtc().toIso8601String(),
