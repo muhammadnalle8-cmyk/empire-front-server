@@ -777,6 +777,8 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
             (saveData['equippedGlobeSkinId'] as String?) ?? 'globe_classic',
         'equippedAvatarFrameId':
             (saveData['equippedAvatarFrameId'] as String?) ?? 'frame_none',
+        'equippedChatBubbleId':
+            (saveData['equippedChatBubbleId'] as String?) ?? 'bubble_classic',
         'unlockedAchievements': (saveData['unlockedAchievements'] is List)
             ? (saveData['unlockedAchievements'] as List)
                 .map((e) => e.toString())
@@ -1090,6 +1092,9 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
         'senderAvatarFrameId': (body['senderAvatarFrameId'] as String?) ??
             (prof?['equippedAvatarFrameId'] as String?) ??
             'frame_none',
+        'senderChatBubbleId': (body['senderChatBubbleId'] as String?) ??
+            (prof?['equippedChatBubbleId'] as String?) ??
+            'bubble_classic',
         'kind': ((body['kind'] as String?) ?? 'text'),
         'text': text,
         'sentAt': DateTime.now().toUtc().toIso8601String(),
