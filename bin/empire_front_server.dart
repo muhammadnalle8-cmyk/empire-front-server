@@ -55,6 +55,8 @@ class _ConnectedClient {
   int commanderRank = 1;
   int colorHex = 0xFF00B8FF;
   String emblem = '';
+  String avatarId = 'av_commander';
+  String avatarFrameId = 'frame_none';
   int queuedStageNumber = 0;
   String micMode = 'off';
   bool isSpeaking = false;
@@ -79,6 +81,8 @@ class _ConnectedClient {
         'stageNumber': queuedStageNumber,
         'colorHex': colorHex,
         'emblem': emblem,
+        'avatarId': avatarId,
+        'avatarFrameId': avatarFrameId,
         'isHost': isHost,
       };
 }
@@ -1471,6 +1475,8 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
     client.commanderRank = (data['commanderRank'] as num?)?.toInt() ?? 1;
     client.colorHex = (data['colorHex'] as num?)?.toInt() ?? 0xFF00B8FF;
     client.emblem = (data['emblem'] as String?) ?? '';
+    client.avatarId = (data['avatarId'] as String?) ?? 'av_commander';
+    client.avatarFrameId = (data['avatarFrameId'] as String?) ?? 'frame_none';
     client.micMode = 'off';
     client.isSpeaking = false;
   }
@@ -1944,6 +1950,8 @@ h1{color:#FFD60A;margin-top:0}h2{color:#38BDF8}a{color:#2CE67A}
         'showFlagFill': h.hasFlagPack,
         'colorHex': col,
         'emblem': h.emblem,
+        'avatarId': h.avatarId,
+        'avatarFrameId': h.avatarFrameId,
         'rank': h.commanderRank,
       });
     }
